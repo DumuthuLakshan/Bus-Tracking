@@ -1,0 +1,51 @@
+# ----- Node / Firebase Functions -----
+functions/node_modules/
+functions/.env
+functions/.runtimeconfig.json
+
+# ----- Firebase Hosting build logs -----
+firebase-debug.log
+firebase-debug-*.log
+
+# ----- Flutter / Dart -----
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.idea/
+**/.vscode/
+**/*.lock
+
+# Android (inside app/)
+app/android/.gradle/
+app/android/.idea/
+app/android/local.properties
+app/android/**/build/
+app/android/**/captures/
+
+# iOS (inside app/)
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.framework/
+app/ios/Flutter/Flutter.podspec
+app/ios/ServiceDefinitions.json
+app/ios/Runner/GeneratedPluginRegistrant.*
+app/ios/Flutter/Generated.xcconfig
+app/ios/Runner/Generated.xcconfig
+app/ios/build/
+
+# Web (if any)
+app/web/.dart_tool/
+app/web/build/
+
+# ----- Arduino -----
+**/*.bin
+**/*.hex
+**/*.elf
+
+# ----- OS/editor junk -----
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,94 @@
+{
+  "name": "functions",
+  "description": "Cloud Functions for Firebase",
+  "private": true,
+  "type": "commonjs",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "serve": "firebase emulators:start --only functions",
+    "shell": "firebase functions:shell",
+    "start": "npm run shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^6.0.1"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "eslint-config-google": "^0.14.0",
+    "firebase-functions-test": "^3.1.0"
+  },
+  "eslintConfig": {
+    "env": {
+      "es6": true,
+      "node": true
+    },
+    "parserOptions": {
+      "ecmaVersion": 2020,
+      "sourceType": "script"
+    },
+    "extends": [
+      "eslint:recommended",
+      "google"
+    ],
+    "rules": {
+      "quotes": [
+        "error",
+        "double",
+        {
+          "allowTemplateLiterals": true
+        }
+      ],
+      "semi": [
+        "error",
+        "always"
+      ],
+      "indent": [
+        "error",
+        2
+      ],
+      "max-len": [
+        "warn",
+        {
+          "code": 100
+        }
+      ],
+      "object-curly-spacing": "off",
+      "key-spacing": "off",
+      "comma-spacing": "off",
+      "keyword-spacing": "off",
+      "space-before-blocks": "off",
+      "prefer-arrow-callback": "error",
+      "no-unused-vars": "warn",
+      "no-console": "off",
+      "require-jsdoc": "off",
+      "no-restricted-globals": [
+        "error",
+        "name",
+        "length"
+      ]
+    },
+    "overrides": [
+      {
+        "files": [
+          "**/*.spec.*",
+          "**/__tests__/**"
+        ],
+        "env": {
+          "mocha": true,
+          "jest": true
+        },
+        "rules": {
+          "no-unused-expressions": "off"
+        }
+      }
+    ]
+  }
+}

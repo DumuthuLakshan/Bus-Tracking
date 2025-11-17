@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Live Arrivals — Stop_001</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <style>
+    :root{
+      --bg:#0b1f3a;
+      --bg-soft:#0f2b57;
+      --card:#102a52;
+      --text:#e6f0ff;
+      --muted:#a9c1ffcc;
+      --accent:#4fc3f7;
+      --divider:#ffffff22;
+      --chip:#1a3f75;
+      --chipText:#cfe6ff;
+      --good:#22c55e;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:system-ui,Segoe UI,Roboto,Inter,Arial,sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 20% -20%, #164a8b 0%, transparent 60%),
+        radial-gradient(900px 600px at 100% 0%, #103463 0%, transparent 55%),
+        var(--bg);
+      padding:24px;
+    }
+    .wrap{max-width:1060px;margin:0 auto;}
+
+    .hero{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+    .logo{
+      width:40px;height:40px;display:grid;place-items:center;
+      background:linear-gradient(135deg,#4fc3f7,#1e88e5);
+      border-radius:12px;box-shadow:0 6px 20px #1e88e555 inset,0 8px 24px #00000040;
+      font-size:22px;
+    }
+    h1{margin:0;font-size:1.4rem;letter-spacing:.3px;font-weight:700;}
+    .muted{color:var(--muted);}
+
+    .card{
+      background:linear-gradient(180deg,#102a52 0%,#0e2447 100%);
+      border:1px solid var(--divider);
+      border-radius:16px;
+      box-shadow:0 10px 30px #00000055;overflow:hidden;
+    }
+    .toolbar{
+      display:flex;justify-content:space-between;align-items:center;
+      padding:14px 16px;border-bottom:1px solid var(--divider);
+      background:linear-gradient(180deg,#143463 0%,#102a52 100%);
+    }
+    .badge{
+      display:inline-flex;align-items:center;gap:8px;padding:6px 10px;
+      border-radius:999px;background:var(--chip);color:var(--chipText);font-size:.9rem;
+    }
+
+    table{width:100%;border-collapse:collapse;}
+    thead th{
+      font-weight:700;text-align:left;color:#cfe2ff;padding:12px 14px;
+      background:#0f2b57;position:sticky;top:0;border-bottom:1px solid var(--divider);
+    }
+    tbody td{padding:14px;border-bottom:1px solid var(--divider);}
+    tbody tr:hover{background:#0f2b57aa;}
+    .empty{text-align:center;padding:20px;color:var(--muted);}
+
+    .pill{
+      display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;
+      background:#0e3b70;border:1px solid #3a78bb66;color:#d6e9ff;font-size:.92rem;white-space:nowrap;
+    }
+    .time{
+      font-feature-settings:"tnum";font-variant-numeric:tabular-nums;letter-spacing:.2px;
+    }
+    .soon{color:#ffe08a;} .late{color:#ffadad;} .ok{color:#9ee6b6;}
+
+    .footer{
+      display:flex;justify-content:flex-end;padding:12px 16px;color:var(--muted);
+      font-size:.92rem;background:#0e2447;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="logo">🚌</div>
+      <div>
+        <h1>Live Arrivals — Stop_001</h1>
+        <div class="muted" id="last">Last updated: –</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <span class="badge">📍 Stop: <strong>Stop_001</strong></span>
+        <span class="badge" id="countBadge">⏱️ Listening…</span>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>🚌 Bus</th>
+            <th>⏳ Estimated Time</th>
+            <th>🎯 Destination</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="3" class="empty">Listening…</td></tr>
+        </tbody>
+      </table>
+
+      <div class="footer">Data: Firestore (livearrival · arrivals/To)</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+    import { getFirestore, doc, onSnapshot }
+      from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+    // Firebase config (your project)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCG22Cz9UhyJQBCYpvDFzD-EkkMPcGSRVI",
+      authDomain: "fuuu-b4362.firebaseapp.com",
+      databaseURL: "https://fuuu-b4362-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "fuuu-b4362",
+      storageBucket: "fuuu-b4362.firebasestorage.app",
+      messagingSenderId: "762179145500",
+      appId: "1:762179145500:web:b99a0ecde850a6791274d9",
+      measurementId: "G-6BWXX975QR"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Stop to display
+    const stopId = "Stop_001";
+
+    // Helpers
+    const $ = (id) => document.getElementById(id);
+    const stamp = () => { $("last").textContent = "Last updated: " + new Date().toLocaleTimeString(); };
+    const fmtAbs = (ms) => ms ? new Date(ms).toLocaleString() : "-";
+    const fmtRel = (ms) => {
+      if (!ms) return "-";
+      const diff = ms - Date.now();
+      const mins = Math.round(diff / 60000);
+      if (mins <= 0) return "due";
+      if (mins === 1) return "1 min";
+      if (mins < 60) return mins + " mins";
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${h}h ${m}m`;
+    };
+
+    let liveMap = new Map();       // busId -> livearrival payload
+    let toMap = new Map();         // busId -> arrivals.To
+    let unsubArrivals = new Map(); // busId -> unsubscribe()
+
+    function render() {
+      const tb = $("tbody");
+      tb.innerHTML = "";
+
+      if (liveMap.size === 0) {
+        tb.innerHTML = `<tr><td colspan="3" class="empty">No data</td></tr>`;
+        $("countBadge").textContent = "🗂 No active predictions";
+        stamp();
+        return;
+      }
+
+      const rows = [...liveMap.entries()]
+        .sort((a,b)=>(a[1]?.predictedArrivalTime||0) - (b[1]?.predictedArrivalTime||0));
+
+      $("countBadge").textContent = `📈 ${rows.length} prediction${rows.length>1?'s':''}`;
+
+      for (const [, p] of rows) {
+        const busNumber = p?.busNumber ?? "-";
+        const etaAbs = p?.predictedArrivalTime || 0;
+        const etaRel = fmtRel(etaAbs);
+        const dest = toMap.get(p?.busId) ?? "-";
+
+        let cls = "ok";
+        if (etaAbs) {
+          const d = etaAbs - Date.now();
+          if (d <= 0) cls = "late";
+          else if (d < 5 * 60000) cls = "soon";
+          else cls = "ok";
+        }
+
+        tb.insertAdjacentHTML("beforeend", `
+          <tr>
+            <td><span class="pill">🚌 <strong>${busNumber}</strong></span></td>
+            <td>
+              <div class="time ${cls}">${etaRel}</div>
+              <div class="muted time" style="font-size:.9rem">${fmtAbs(etaAbs)}</div>
+            </td>
+            <td><span class="pill">🎯 ${dest}</span></td>
+          </tr>
+        `);
+      }
+      stamp();
+    }
+
+    function syncArrivalsListeners() {
+      const currentBusIds = new Set(liveMap.keys());
+      // attach
+      for (const busId of currentBusIds) {
+        if (unsubArrivals.has(busId)) continue;
+        const unsub = onSnapshot(
+          doc(db, "arrivals", busId),
+          (snap) => {
+            const to = snap.exists() ? (snap.data().To || "-") : "-";
+            toMap.set(busId, to);
+            render();
+          },
+          (err) => console.error("arrivals onSnapshot error", busId, err.message),
+        );
+        unsubArrivals.set(busId, unsub);
+      }
+      // detach
+      for (const [busId, unsub] of unsubArrivals.entries()) {
+        if (!currentBusIds.has(busId)) {
+          try { unsub(); } catch {}
+          unsubArrivals.delete(busId);
+          toMap.delete(busId);
+        }
+      }
+    }
+
+    // Live predictions for this stop
+    onSnapshot(
+      doc(db, "livearrival", stopId),
+      (snap) => {
+        liveMap = new Map();
+        if (snap.exists()) {
+          const data = snap.data() || {};
+          for (const [busId, payload] of Object.entries(data)) {
+            if (payload && typeof payload === "object") {
+              liveMap.set(busId, { ...payload, busId });
+            }
+          }
+        }
+        syncArrivalsListeners();
+        render();
+      },
+      (err) => {
+        $("tbody").innerHTML = `<tr><td colspan="3" class="empty">${err.message}</td></tr>`;
+        $("countBadge").textContent = "⚠️ Error";
+      }
+    );
+  </script>
+</body>
+</html>
