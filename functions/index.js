@@ -1,8 +1,7 @@
 /* eslint-disable no-console */
 "use strict";
 
-const { onValueCreated } = require("firebase-functions/v2/database");
-const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getDatabase } = require("firebase-admin/database");
@@ -97,6 +96,15 @@ async function walkUntilNo(startId, linkField) {
 
 const minutesToMs = (m) => (typeof m === "number" ? m * 60000 : 0);
 
+function getTimestampMs(ts) {
+  if (ts === null || ts === undefined) return Date.now();
+  if (typeof ts === "number") return ts;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (ts.seconds !== undefined) return ts.seconds * 1000 + Math.floor((ts.nanoseconds || 0) / 1000000);
+  if (ts instanceof Date) return ts.getTime();
+  return Date.now();
+}
+
 /* ---------------- coordination: UAD handled flag per pushId ------------ */
 
 async function markUADHandled(pushId) {
@@ -126,28 +134,29 @@ async function waitForUADHandled(pushId, waitMs = 1500, intervalMs = 120) {
  *   - (No status logic here)
  *   - Uses per-bus RTDB lock to nudge ordering before other functions
  * ======================================================================= */
-exports.processBusArrival = onValueCreated(
+exports.processBusArrival = onDocumentCreated(
   {
     region: "asia-southeast1",
-    ref: "/busArrivals/{pushId}",
+    document: "busArrivals/{arrivalId}",
   },
   async (event) => {
     const snapshot = event.data;
-    const { busId, stopId, timestamp } = snapshot.val() || {};
+    const data = snapshot.data();
+    const { busId, stopId, timestamp } = data || {};
+    const timestampMs = getTimestampMs(timestamp);
 
     if (
       typeof busId !== "string" ||
-      typeof stopId !== "string" ||
-      typeof timestamp !== "number"
+      typeof stopId !== "string"
     ) {
       console.error(
-        "❌ Missing or invalid data in Realtime DB:",
-        snapshot.val(),
+        "❌ Missing or invalid data in Firestore Document:",
+        data,
       );
       return;
     }
 
-    const owner = event.id || `process-${busId}-${timestamp}`;
+    const owner = event.id || `process-${busId}-${timestampMs}`;
 
     try {
       const locked = await acquireLock(busId, owner, 4000);
@@ -184,7 +193,7 @@ exports.processBusArrival = onValueCreated(
       const shouldWrite =
         !existing ||
         existing.stopName !== stopName ||
-        existing.timestamp !== timestamp;
+        existing.timestamp !== timestampMs;
 
       if (!shouldWrite) {
         console.log(
@@ -192,7 +201,7 @@ exports.processBusArrival = onValueCreated(
         );
       } else {
         await arrivalRef.set(
-          { busNumber, routeName, stopName, stopId, timestamp },
+          { busNumber, routeName, stopName, stopId, timestamp: timestampMs },
           { merge: true },
         );
         console.log(`✅ Arrival upserted for bus ${busId} @ ${stopName}`);
@@ -226,22 +235,21 @@ exports.processBusArrival = onValueCreated(
  *   - Marks only non-terminal cases so propagateLiveArrivals runs at terminals.
  *   - (No status logic here)
  * ======================================================================= */
-exports.updateArrivalDestination = onValueCreated(
+exports.updateArrivalDestination = onDocumentCreated(
   {
     region: "asia-southeast1",
-    ref: "/busArrivals/{pushId}",
+    document: "busArrivals/{arrivalId}",
   },
   async (event) => {
-    const payload = event.data.val() || {};
+    const payload = event.data.data() || {};
     const busId = payload.busId;
     const stopId = payload.stopId;
-    const timestamp = payload.timestamp;
-    const pushId = event.params.pushId;
+    const timestamp = getTimestampMs(payload.timestamp);
+    const arrivalId = event.params.arrivalId;
 
     if (
       typeof busId !== "string" ||
-      typeof stopId !== "string" ||
-      typeof timestamp !== "number"
+      typeof stopId !== "string"
     ) {
       console.error("updateArrivalDestination: invalid payload", payload);
       return;
@@ -267,7 +275,7 @@ exports.updateArrivalDestination = onValueCreated(
 
       if (isMiddle) {
         await arrivalsRef.set({ stopName, timestamp }, { merge: true });
-        await markUADHandled(pushId); // only mark middle
+        await markUADHandled(arrivalId); // only mark middle
         console.log(
           `ℹ Middle stop for bus ${busId} at ${stopName}. ` +
             "Updated timestamp/stopName only; not changing 'To'.",
@@ -285,7 +293,7 @@ exports.updateArrivalDestination = onValueCreated(
 
       if (!toName) {
         await arrivalsRef.set({ stopName, timestamp }, { merge: true });
-        await markUADHandled(pushId); // mark if no terminal resolved
+        await markUADHandled(arrivalId); // mark if no terminal resolved
         console.log(
           `ℹ No terminal resolved for ${stopId}. ` +
             "Kept timestamp/stopName fresh; left 'To' unchanged.",
@@ -314,23 +322,22 @@ exports.updateArrivalDestination = onValueCreated(
  *   - Writes predictions under livearrival/{stopId}.{busId}.
  *   - (No status logic here)
  * ======================================================================= */
-exports.propagateLiveArrivals = onValueCreated(
+exports.propagateLiveArrivals = onDocumentCreated(
   {
     region: "asia-southeast1",
-    ref: "/busArrivals/{pushId}",
+    document: "busArrivals/{arrivalId}",
   },
   async (event) => {
-    const payload = event.data && event.data.val ? event.data.val() : null;
+    const payload = event.data ? event.data.data() : null;
     const busId = payload && payload.busId;
     const stopId = payload && payload.stopId;
-    const baseTs = payload && payload.timestamp;
-    const pushId = event.params.pushId;
+    const baseTs = payload ? getTimestampMs(payload.timestamp) : Date.now();
+    const arrivalId = event.params.arrivalId;
 
     if (
       !payload ||
       typeof busId !== "string" ||
-      typeof stopId !== "string" ||
-      typeof baseTs !== "number"
+      typeof stopId !== "string"
     ) {
       console.error("propagateLiveArrivals: invalid payload", payload);
       return;
@@ -338,9 +345,9 @@ exports.propagateLiveArrivals = onValueCreated(
 
     try {
       // If UAD marked this as middle/no-terminal, skip propagation
-      const uadHandled = await waitForUADHandled(pushId, 1500, 120);
+      const uadHandled = await waitForUADHandled(arrivalId, 1500, 120);
       if (uadHandled) {
-        console.log(`propagateLiveArrivals: skipped; UAD handled ${pushId}`);
+        console.log(`propagateLiveArrivals: skipped; UAD handled ${arrivalId}`);
         return;
       }
 
