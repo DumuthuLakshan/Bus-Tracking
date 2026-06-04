@@ -40,12 +40,4 @@ app/ios/build/
 app/web/.dart_tool/
 app/web/build/
 
-# ----- Arduino -----
-**/*.bin
-**/*.hex
-**/*.elf
 
-# ----- OS/editor junk -----
-.DS_Store
-Thumbs.db
-*.log
